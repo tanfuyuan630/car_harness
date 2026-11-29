@@ -1,0 +1,41 @@
+# 回答质量套件：覆盖车型、价格、保险、售后、公司信息与跨领域复合问题
+- id: q-01
+  input: 预算20万左右，想买一台家用SUV，有什么推荐？
+  expected_keywords: [万]
+
+- id: q-02
+  input: 比亚迪汉和特斯拉Model 3有什么区别，哪个更适合家用？
+  expected_keywords: [比亚迪]
+
+- id: q-03
+  input: 秦PLUS DM-i现在的售价和主要配置是什么？
+  expected_keywords: [秦PLUS]
+
+- id: q-04
+  input: 发生交通事故后，车险理赔的报案和索赔流程是怎样的？
+  expected_keywords: [报案]
+
+- id: q-05
+  input: 交强险和商业险有什么区别？分别保什么？
+  expected_keywords: [交强险]
+
+- id: q-06
+  input: 汽车小保养一般包含哪些项目？多久做一次？
+  expected_keywords: [保养]
+
+- id: q-07
+  input: 汽车三包政策规定的保修期和退换车条件是什么？
+  expected_keywords: [三包]
+
+- id: q-08
+  input: 你们公司的地址、联系电话和主营品牌是什么？
+  expected_keywords: [地址]
+
+- id: q-09
+  input: 从市中心开车到你们公司怎么走？大概需要多久？
+  expected_keywords: []
+  skip_faithfulness: true
+
+- id: q-10
+  input: 我准备买一台新车，购车流程、保险和上牌分别要注意什么？
+  expected_keywords: [保险]

@@ -1,0 +1,65 @@
+# 多轮与中断恢复套件：补充信息、最终推荐审批、多轮上下文
+- id: i-01
+  turns: [我想买一辆SUV，帮我推荐一款]
+  expect_interrupt: input_required
+  decision: respond
+  resume_message: 预算20万左右，主要家用，城市通勤
+  expect_keywords: [万]
+
+- id: i-02
+  turns: [帮我推荐一款车]
+  expect_interrupt: input_required
+  decision: respond
+  resume_message: 喜欢新能源，预算25万，注重空间
+  expect_keywords: [新能源]
+
+- id: i-03
+  turns: [根据我的需求给我一个最终购车推荐方案]
+  expect_interrupt: recommendation
+  decision: approve
+  expect_keywords: []
+
+- id: i-04
+  turns: [直接给我一个最终购车推荐方案]
+  expect_interrupt: recommendation
+  decision: reject
+  expect_keywords: []
+
+- id: i-05
+  turns: [秦PLUS和日产轩逸怎么选？]
+  expect_interrupt: none
+  follow_up: 这两个车里哪个更省油？
+  follow_up_keywords: [油耗]
+
+- id: i-06
+  turns: [我想买车，给我推荐一款]
+  expect_interrupt: input_required
+  decision: respond
+  resume_message: 预算15万，家用轿车，看重保值率
+  follow_up: 那这款车的保险大概要多少钱？
+  follow_up_keywords: [保]
+
+- id: i-07
+  turns: [给我一个最终推荐]
+  expect_interrupt: recommendation
+  decision: edit
+  resume_message: 请把推荐方案改为大众迈腾，预算22万
+  expect_keywords: [迈腾]
+
+- id: i-08
+  turns: [我想买一台适合一家人出行的车]
+  expect_interrupt: input_required
+  decision: respond
+  resume_message: 预算18万，六口之家，经常跑长途
+  expect_keywords: []
+
+- id: i-09
+  turns: [帮我定一个最终购买方案]
+  expect_interrupt: recommendation
+  decision: approve
+  expect_keywords: []
+
+- id: i-10
+  turns: [汽车三包政策对保修期是怎么规定的？]
+  expect_interrupt: none
+  expect_keywords: [保修]

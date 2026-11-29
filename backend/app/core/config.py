@@ -102,8 +102,15 @@ class Settings(BaseSettings):
     # 旧版 doc 转换缓存目录（相对 backend 目录）
     RAG_CACHE_DIR: str = ".cache/rag_docs"
 
-    # RAG 模型：embedding 与 rerank
+    # RAG 模型后端：dashscope 复用 OPENAI_API_BASE/OPENAI_API_KEY，private 使用下方独立端点
+    RAG_EMBEDDING_PROVIDER: str = "dashscope"
+    RAG_EMBEDDING_BASE_URL: str = ""
+    RAG_EMBEDDING_API_KEY: str = ""
     RAG_EMBEDDING_MODEL: str = "qwen3.7-text-embedding-flash"
+
+    RAG_RERANK_PROVIDER: str = "dashscope"
+    RAG_RERANK_BASE_URL: str = ""
+    RAG_RERANK_API_KEY: str = ""
     RAG_RERANK_MODEL: str = "qwen3.7-text-rerank"
     RAG_RERANK_ENABLED: bool = True
     # 可选能力开关，默认关闭

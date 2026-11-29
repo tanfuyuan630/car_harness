@@ -41,6 +41,11 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
+# ---------------- 评测运行产物 ----------------
+# 报告与临时工作区不入库；基线文件 evals/baseline.json 需要入库
+evals/reports/
+evals/.runtime/
+
 # ---------------- 运行时生成数据 ----------------
 # Chroma 向量数据库缓存，运行时自动重建
 data/chroma_db/

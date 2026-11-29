@@ -18,6 +18,39 @@
 
 ---
 
+## 2026-11-29 - 修复降级评测的三个框架 bug
+
+- **改动文件**：`backend/.env`、`evals/suites/degrade_worker.py`
+- **改动原因**：degrade 套件 10 条中有 5 条因评测框架自身问题失败，没有真正测到降级逻辑。
+- **改动方案**：
+  1. `EVAL_JUDGE_MODEL` 由 `qwen3.8-27B` 修正为 `Qwen3.8-27B`，与 vLLM 服务模型名大小写一致，避免 judge 请求 404。
+  2. `ComplexityLevel.HIGH` 改为 `ComplexityLevel.COMPLEX`（当前枚举仅有 `SIMPLE` / `MODERATE` / `COMPLEX`），修复 d-01~d-03 的 `AttributeError`。
+  3. `_broken_create(spec)` 改为 `_broken_create(spec, **kwargs)`，兼容 `create_sub_agent` 传入的 `state_schema` 等关键字参数，修复 d-07/d-08 的 `TypeError`。
+
+## 2026-11-29 - 模型响应内重复工具调用去重
+
+- **改动文件**：`backend/app/agent/tool_dedupe.py`（新增）、`backend/app/agent/harness.py`、`backend/app/agent/registry.py`
+- **改动原因**：Qwen3.8-27B 在并行工具调用时会重复生成参数完全相同的调用，r-08 中 `compare_cars` 每组参数调用两次、`search_cars` 每个车系调用两次，导致工具返回与上下文成倍增长。
+- **改动方案**：新增 `DedupeToolCallsMiddleware`，在模型响应返回后按「工具名 + 规范化参数」去重 `tool_calls`，只保留首次出现的调用。主 Agent 通过 `create_deep_agent(middleware=...)` 注册，子 Agent 通过 spec 的 `middleware` 字段注册。去重逻辑已用构造的重复调用单元验证通过。
+
+## 2026-11-29 - 车型对比场景收敛工具调用
+
+- **改动文件**：`backend/app/agent/prompts/car_model_agent.md`、`backend/app/agent/tools/car_tools.py`
+- **改动原因**：r-08 车型对比用例中，`car_model_expert` 逐个调用 `get_car_detail` 12 次（单条约 8.2KB），未使用 `compare_cars`，单次 run 工具返回累计 189K 字符，超出 32K 上下文导致最终回答为空。
+- **改动方案**：提示词明确对比场景在 `search_cars` 定位后直接调用 `compare_cars`，禁止为对比逐个查询详情；`compare_cars` 工具描述增加优先使用约束；`get_car_detail` 描述收窄为仅用于单车型详情，去掉“全部字段”诱导。预期对比链路收敛为 search ×2 → compare ×1。
+
+## 2026-11-29 - 评测增加逐条进度输出
+
+- **改动文件**：`evals/suites/common.py`、`evals/suites/quality.py`、`evals/suites/routing.py`、`evals/suites/interrupt.py`、`evals/suites/degrade.py`、`evals/run.py`
+- **改动原因**：全量评测耗时长，原实现只在结束时输出结果，日志重定向后无法判断当前执行到哪条用例。
+- **改动方案**：新增 `run_cases_with_progress` 统一执行器，逐条输出序号/总数、状态、单条耗时、平均耗时、预计剩余时间与累计通过/失败/跳过；`run.py` 增加跨套件序号与总用时输出，所有进度行使用 flush 保证实时写入日志。
+
+## 2026-11-29 - RAG embedding / rerank 支持私有部署与 DashScope 切换
+
+- **改动文件**：`backend/app/core/config.py`、`backend/app/rag/embeddings.py`、`backend/app/rag/reranker.py`、`backend/app/rag/service.py`、`backend/.env.example`
+- **改动原因**：业务模型切换到私有部署后，embedding 仍固定复用 `OPENAI_API_BASE`，私有端点未提供 `/v1/embeddings` 时知识库检索不可用；rerank 固定依赖 DashScope SDK，私有化场景无法工作。
+- **改动方案**：新增 `RAG_EMBEDDING_PROVIDER` / `RAG_RERANK_PROVIDER`（`dashscope` | `private`）及对应的独立端点、密钥配置。`dashscope` 模式保持原有行为，复用 `OPENAI_API_BASE` / `OPENAI_API_KEY`；`private` 模式使用独立配置，端点缺失时直接报错。rerank 新增私有 OpenAI 兼容 `POST /rerank` 客户端。Chroma 目录写入 embedding 签名文件，检测到后端或模型变化时自动删除旧集合并重建，避免新旧向量空间混用。
+
 ## 2026-11-23 - 重命名规则文件为 AGENTS.md
 
 - **改动文件**：`agent.md` → `AGENTS.md`

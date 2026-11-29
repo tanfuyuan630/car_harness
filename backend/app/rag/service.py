@@ -11,6 +11,8 @@ import threading
 import time
 from typing import Any
 
+from pathlib import Path
+
 import chromadb
 from llama_index.core import StorageContext, VectorStoreIndex
 from llama_index.core.ingestion import IngestionPipeline
@@ -44,6 +46,16 @@ _QUERY_GEN_PROMPT = """你是汽车销售领域的检索查询改写助手。请
 _BM25_TOKEN_PATTERN = r"[\u4e00-\u9fff]|[A-Za-z0-9]+"
 
 
+def _embedding_signature() -> str:
+    """返回当前 embedding 后端签名，用于判断已有索引是否仍可复用。
+
+    签名包含后端类型、模型名与端点，任一项变化都会触发索引重建。
+    """
+    provider = (settings.RAG_EMBEDDING_PROVIDER or "dashscope").strip().lower()
+    base = settings.RAG_EMBEDDING_BASE_URL or settings.OPENAI_API_BASE
+    return f"{provider}:{settings.RAG_EMBEDDING_MODEL}:{base.rstrip('/')}"
+
+
 def _split_chinese_sentences(text: str) -> list[str]:
     """按中文标点与换行断句，供 SentenceSplitter 使用。"""
     parts = re.split(r"(?<=[。！？；])|\n+", text)
@@ -73,6 +85,28 @@ class RAGService:
             name=settings.RAG_COLLECTION,
             metadata={"hnsw:space": "cosine"},
         )
+
+    def _drop_collection(self) -> None:
+        """删除 Chroma 集合，供重建与 embedding 配置变更时使用。"""
+        client = chromadb.PersistentClient(path=str(settings.rag_chroma_dir_path))
+        if any(c.name == settings.RAG_COLLECTION for c in client.list_collections()):
+            client.delete_collection(name=settings.RAG_COLLECTION)
+            logger.info("已删除 Chroma 集合 %s", settings.RAG_COLLECTION)
+
+    def _signature_file(self) -> Path:
+        """embedding 签名文件路径，独立于 Chroma 元数据，避免修改 hnsw 配置。"""
+        return settings.rag_chroma_dir_path / ".embedding_signature"
+
+    def _read_signature(self) -> str | None:
+        """读取已建索引时的 embedding 签名，文件不存在返回 None。"""
+        path = self._signature_file()
+        if not path.exists():
+            return None
+        return path.read_text(encoding="utf-8").strip() or None
+
+    def _write_signature(self, signature: str) -> None:
+        """记录本次建索引使用的 embedding 签名。"""
+        self._signature_file().write_text(signature, encoding="utf-8")
 
     # ---------------- 索引构建 ----------------
 
@@ -117,6 +151,18 @@ class RAGService:
                 return self._index
 
             collection = self._get_collection()
+            signature = _embedding_signature()
+            stored = self._read_signature()
+            if collection.count() > 0 and stored != signature:
+                logger.warning(
+                    "Embedding 配置已变更（索引 %s -> 当前 %s），删除旧索引并重建",
+                    stored or "未知",
+                    signature,
+                )
+                self._drop_collection()
+                collection = self._get_collection()
+                stored = None
+
             if collection.count() == 0:
                 self._document_count, self._nodes = self._build(collection)
             else:
@@ -141,15 +187,14 @@ class RAGService:
                 vector_store=ChromaVectorStore(chroma_collection=collection),
                 embed_model=get_embedding(),
             )
+            if stored != signature:
+                self._write_signature(signature)
             return self._index
 
     def rebuild(self) -> dict[str, int]:
         """删除已有集合后全量重建索引，返回文档数与分块数。"""
         with self._lock:
-            client = chromadb.PersistentClient(path=str(settings.rag_chroma_dir_path))
-            if any(c.name == settings.RAG_COLLECTION for c in client.list_collections()):
-                client.delete_collection(name=settings.RAG_COLLECTION)
-                logger.info("已删除旧 Chroma 集合 %s", settings.RAG_COLLECTION)
+            self._drop_collection()
 
             self._index = None
             self._collection = None
@@ -164,6 +209,7 @@ class RAGService:
                 vector_store=ChromaVectorStore(chroma_collection=collection),
                 embed_model=get_embedding(),
             )
+            self._write_signature(_embedding_signature())
             return {"documents": self._document_count, "chunks": len(self._nodes)}
 
     # ---------------- 检索 ----------------

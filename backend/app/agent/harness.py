@@ -6,6 +6,7 @@ from typing import Any
 from deepagents import create_deep_agent
 
 from app.agent.registry import registry
+from app.agent.tool_dedupe import DedupeToolCallsMiddleware
 from app.agent.tools.recommendation_tool import FINAL_RECOMMENDATION_TOOL
 from app.agent.tools.user_input_tool import ASK_USER_FOR_INPUT_TOOL
 
@@ -20,6 +21,8 @@ def build_agent():
         tools=tools,
         system_prompt=registry.system_prompt,
         subagents=subagents,
+        # 去重模型响应内重复生成的 tool_calls，避免同一调用被执行多次
+        middleware=[DedupeToolCallsMiddleware()],
         backend=registry.filesystem_backend,
         checkpointer=registry.checkpointer,
         # 技能源：从 workspace/skills 目录加载 SKILL.md，按渐进式披露注入提示词

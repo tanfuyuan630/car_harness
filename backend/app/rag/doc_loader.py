@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import logging
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
-import pythoncom
-import win32com.client
 from llama_index.core import SimpleDirectoryReader
 from llama_index.core.schema import Document
 from llama_index.readers.file import DocxReader
@@ -45,8 +45,11 @@ def _is_cache_fresh(source: Path, cache: Path) -> bool:
     return cache.stat().st_mtime >= source.stat().st_mtime
 
 
-def _convert_doc_to_docx(source: Path, target: Path) -> None:
-    """用 Word COM 把旧版 doc 另存为 docx。"""
+def _convert_with_word(source: Path, target: Path) -> None:
+    """Windows：用 Word COM 把旧版 doc 另存为 docx。"""
+    import pythoncom
+    import win32com.client
+
     pythoncom.CoInitialize()
     word = None
     doc = None
@@ -68,6 +71,48 @@ def _convert_doc_to_docx(source: Path, target: Path) -> None:
             word.Quit()
             word = None
         pythoncom.CoUninitialize()
+
+
+def _convert_with_libreoffice(source: Path, target: Path) -> None:
+    """非 Windows：用 LibreOffice 无头模式把旧版 doc 转为 docx。"""
+    try:
+        completed = subprocess.run(
+            [
+                "soffice",
+                "--headless",
+                "--convert-to",
+                "docx",
+                "--outdir",
+                str(target.parent),
+                str(source),
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=180,
+        )
+    except FileNotFoundError as exc:
+        raise RuntimeError(
+            f"未找到 LibreOffice（soffice），无法转换旧版 doc 文档：{source.name}"
+        ) from exc
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(f"LibreOffice 转换超时：{source.name}") from exc
+
+    if completed.returncode != 0:
+        raise RuntimeError(
+            f"LibreOffice 转换失败（{source.name}）：{(completed.stderr or '')[-300:]}"
+        )
+    if not target.exists() or target.stat().st_size == 0:
+        raise RuntimeError(f"LibreOffice 未生成有效的 docx：{target}")
+
+
+def _convert_doc_to_docx(source: Path, target: Path) -> None:
+    """按平台选择唯一转换后端：Windows 用 Word COM，其他平台用 LibreOffice。"""
+    if sys.platform == "win32":
+        _convert_with_word(source, target)
+    else:
+        _convert_with_libreoffice(source, target)
 
 
 def _collect_sources() -> dict[Path, str]:

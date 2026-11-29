@@ -1,0 +1,48 @@
+# 路由与工具调用套件：覆盖 8 个领域子 Agent 与 2 条主 Agent 直答
+- id: r-01
+  input: 车险出事故后报案和索赔需要准备哪些材料？
+  expect_subagent: insurance_claims_expert
+  expect_tools: [task]
+
+- id: r-02
+  input: 新能源车第二年续保，保费是怎么计算的？
+  expect_subagent: insurance_underwriting_expert
+  expect_tools: [task]
+
+- id: r-03
+  input: 买车可以贷款分期吗？首付一般要多少？
+  expect_subagent: vehicle_sales_expert
+  expect_tools: [task]
+
+- id: r-04
+  input: 汽车在三包期内出现故障，怎么申请保修？
+  expect_subagent: after_sales_expert
+  expect_tools: [task]
+
+- id: r-05
+  input: 汽车贴膜施工要注意哪些事项？
+  expect_subagent: repair_beauty_expert
+  expect_tools: [task]
+
+- id: r-06
+  input: 汽车脚垫怎么挑选？买完可以退换吗？
+  expect_subagent: car_accessories_expert
+  expect_tools: [task]
+
+- id: r-07
+  input: 你们公司地址在哪里？从市区开车怎么走？
+  expect_subagent: company_info_expert
+  expect_tools: [task]
+
+- id: r-08
+  input: 比亚迪汉和特斯拉Model 3有什么区别，哪个更适合家用？
+  expect_subagent: car_model_expert
+  expect_tools: [task]
+
+- id: r-09
+  input: 你好，请用一句话介绍你自己。
+  forbid_tools: [task]
+
+- id: r-10
+  input: 谢谢你的帮助，再见。
+  forbid_tools: [task]

@@ -20,6 +20,7 @@ from app.agent.degrade import (
     log_degrade,
 )
 from app.agent.llm import create_tiered_llm
+from app.agent.tool_dedupe import DedupeToolCallsMiddleware
 from app.agent.tools.car_tools import get_car_tools
 from app.agent.tools.filesystem_tools import get_filesystem_tools
 from app.agent.tools.recoverable import recoverable_tool
@@ -27,6 +28,9 @@ from app.core.config import settings
 from app.services.checkpoint_store import get_checkpointer
 
 _PROMPTS_DIR = Path(__file__).parent / "prompts"
+
+# 子 Agent 中间件：去重模型响应内重复生成的 tool_calls
+_DEDUPE_MIDDLEWARE = [DedupeToolCallsMiddleware()]
 
 # 领域子 Agent 声明：子 Agent 名称、知识域、路由描述、提示词文件名。
 # 描述同时作为 deepagents task 工具的路由清单，需写明领域、关键词与边界。
@@ -178,6 +182,7 @@ class AgentRegistry:
                 ),
                 "model": subagent_model,
                 "tools": [recoverable_tool(t) for t in get_car_tools()],
+                "middleware": _DEDUPE_MIDDLEWARE,
                 "system_prompt": self.get_prompt("car_model_agent"),
             }
         ]
@@ -197,6 +202,7 @@ class AgentRegistry:
                         "description": description,
                         "model": subagent_model,
                         "tools": tools,
+                        "middleware": _DEDUPE_MIDDLEWARE,
                         "system_prompt": self.get_prompt(prompt_name),
                     }
                 )

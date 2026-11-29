@@ -15,3 +15,4 @@
 | SPC-009 | redis-checkpoint-resume | completed | 2026-11-21 | [completed/SPC-009-redis-checkpoint-resume](completed/SPC-009-redis-checkpoint-resume) |
 | SPC-010 | multi-tier-llm-routing | completed | 2026-11-21 | [completed/SPC-010-multi-tier-llm-routing](completed/SPC-010-multi-tier-llm-routing) |
 | SPC-011 | backend-api-degradation | completed | 2026-11-25 | [completed/SPC-011-backend-api-degradation](completed/SPC-011-backend-api-degradation) |
+| SPC-012 | deepeval-eval-framework | underway | 2026-11-29 | [underway/SPC-012-deepeval-eval-framework](underway/SPC-012-deepeval-eval-framework) |

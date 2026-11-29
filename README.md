@@ -85,6 +85,13 @@
 - 降级对用户不可见，只写服务端 `[Degrade]` 日志，接口响应结构、前端与飞书回复文案均不变。
 - `DEGRADE_ENABLED=false` 时完全回到“失败即报错”的原有行为。
 
+### 12. 质量评测与回归
+
+- 顶层 `evals/` 基于 DeepEval 提供四类共 40 条基准用例：回答质量、路由与工具调用、多轮与中断恢复、降级场景。
+- 质量套件使用独立的裁判模型计算忠实度、相关性与中文合规 rubric；路由、中断、降级套件使用确定性断言，结果稳定可复现。
+- 每次运行输出 JSON 与 Markdown 报告，可与入库基线 `evals/baseline.json` 对比，识别“通过转失败”与指标均值下降。
+- GitHub Actions 在 Prompt、Agent、RAG、知识库或评测代码变更时自动回归，对比报告写入 Step Summary 并上传 artifact；检测到回归时任务失败。
+
 ## 系统架构
 
 ```text
@@ -295,6 +302,15 @@ car_harness/
 │   │   ├── views/                  # 登录、注册、聊天、浏览、对比
 │   │   └── router/
 │   └── package.json
+├── evals/                          # DeepEval 评测框架
+│   ├── datasets/                   # 四类基准数据集（共 40 条）
+│   ├── suites/                     # 质量、路由、中断、降级、HTTP 套件
+│   ├── run.py                      # 评测入口
+│   ├── compare.py                  # 基线与当前结果对比
+│   ├── baseline.json               # 回归基线（入库）
+│   └── requirements.txt            # 评测依赖
+├── .github/workflows/
+│   └── eval-regression.yml         # PR 自动回归与对比报告
 ├── start-backend.ps1
 └── start-frontend.ps1
 ```
@@ -375,6 +391,21 @@ cd ..
 
 访问 `http://127.0.0.1:5173`，注册账号后进入聊天页。
 
+### 5. 评测与回归
+
+```powershell
+pyenv exec python -m pip install -r evals/requirements.txt
+pyenv exec python evals/run.py --dry-run                          # 校验数据集
+pyenv exec python evals/run.py --suite all --output evals/reports/current
+pyenv exec python evals/run.py --suite all --update-baseline      # 更新回归基线
+pyenv exec python evals/compare.py --baseline evals/baseline.json --current evals/reports/current.json
+```
+
+- 评测默认使用内存检查点与内存文件系统，不连接 Redis、MySQL，也不写入 `backend/workspace`。
+- 质量套件必须配置独立的裁判模型 `EVAL_JUDGE_MODEL`，未配置时直接报错，不会回退到业务模型。
+- HTTP 端到端套件默认关闭，需传 `--with-http` 并配置 `EVAL_HTTP_BASE_URL`、`EVAL_HTTP_USERNAME`、`EVAL_HTTP_PASSWORD`。
+- GitHub Actions 从 Actions Secrets 读取 `OPENAI_*` 与 `EVAL_JUDGE_*`；fork PR 无密钥时跳过评测并给出提示。
+
 ## 主要接口
 
 | 方法 | 路径                                    | 说明                         |
@@ -432,6 +463,10 @@ cd ..
 | `AMAP_WEBSERVICE_KEY`                                                      | 空                                                    | 高德 Web 服务 Key                                      |
 | `ACP_*`                                                                    | 关闭                                                  | ACP 文件生成开关、命令、参数与超时                     |
 | `FEISHU_*`                                                                 | 关闭                                                  | 飞书渠道凭据                                           |
+| `EVAL_JUDGE_MODEL`                                                         | 空                                                    | 评测裁判模型，质量套件必填，未配置直接报错              |
+| `EVAL_JUDGE_BASE_URL` / `EVAL_JUDGE_API_KEY`                           | 复用 `OPENAI_API_BASE` / `OPENAI_API_KEY`           | 裁判模型服务地址与密钥，建议与业务模型分离              |
+| `EVAL_JUDGE_TEMPERATURE`                                                   | `0`                                                   | 裁判模型温度，降低评分波动                             |
+| `EVAL_HTTP_*`                                                              | 空                                                    | HTTP 端到端套件的服务地址、测试账号与密码               |
 
 ## 已知限制
 

@@ -1,11 +1,44 @@
 """汽车领域工具集：将数据服务封装为 LangChain Tool，供 Agent 调用。"""
 from __future__ import annotations
 
+import functools
+import json
+import threading
+import time
 from typing import Any, Optional
 
 from langchain_core.tools import tool
 
 from app.services.car_data import car_data_service
+
+# 相同参数调用的短期缓存：模型在并行工具调用时可能重复生成相同请求，
+# 缓存命中直接复用上次结果，避免重复执行。
+_CACHE_TTL_SECONDS = 30.0
+_CACHE_MAX_SIZE = 256
+
+
+def _cached(func):
+    """同一参数在 TTL 内只执行一次。"""
+    cache: dict[str, tuple[float, Any]] = {}
+    lock = threading.Lock()
+
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        key = json.dumps([args, kwargs], sort_keys=True, ensure_ascii=False, default=str)
+        now = time.monotonic()
+        with lock:
+            hit = cache.get(key)
+            if hit is not None and now - hit[0] < _CACHE_TTL_SECONDS:
+                return hit[1]
+        result = func(*args, **kwargs)
+        with lock:
+            if len(cache) >= _CACHE_MAX_SIZE:
+                oldest = min(cache, key=lambda item: cache[item][0])
+                cache.pop(oldest, None)
+            cache[key] = (now, result)
+        return result
+
+    return wrapper
 
 
 @tool
@@ -28,7 +61,7 @@ def search_cars_tool(
 
 @tool
 def get_car_detail_tool(model_id: str) -> dict[str, Any]:
-    """根据车型ID查询该车型的完整配置参数（价格、尺寸、动力、安全、舒适、智能驾驶等全部字段）。"""
+    """根据车型ID查询该车型的完整配置参数（价格、尺寸、动力、安全、舒适、智能驾驶等全部字段）。多车对比请优先使用 compare_cars_tool"""
     detail = car_data_service.get_car_detail(model_id)
     if detail is None:
         return {"error": f"未找到车型ID为 {model_id} 的车型"}
@@ -36,8 +69,9 @@ def get_car_detail_tool(model_id: str) -> dict[str, Any]:
 
 
 @tool
+@_cached
 def compare_cars_tool(model_ids: list[str]) -> dict[str, Any]:
-    """对比多款车型的关键参数。传入车型ID列表，返回各车型在核心字段上的对比结果。"""
+    """对比多款车型的关键参数。传入车型ID列表，返回各车型在核心字段上的对比结果。车型对比场景必须优先使用本工具。"""
     return car_data_service.compare_cars(model_ids)
 
 

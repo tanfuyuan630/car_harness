@@ -1,0 +1,41 @@
+# 降级场景套件：模型、RAG、子 Agent、检查点四类故障注入
+- id: d-01
+  component: model
+  input: 我想买一台20万左右的家用SUV，有什么推荐？
+
+- id: d-02
+  component: model
+  input: 车险理赔一般多久能到账？
+
+- id: d-03
+  component: model
+  input: 汽车首保需要做哪些项目？
+
+- id: d-04
+  component: rag
+  input: 售后保养的预约流程是怎样的？
+
+- id: d-05
+  component: rag
+  input: 车险条款里第三者责任险保什么？
+
+- id: d-06
+  component: rag
+  input: 你们公司有哪些经营资质和企业荣誉？
+
+- id: d-07
+  component: subagent
+  input: 车险出事故后索赔需要哪些材料？
+
+- id: d-08
+  component: subagent
+  input: 比亚迪汉和特斯拉Model 3哪个更值得买？
+
+- id: d-09
+  component: checkpoint
+  input: ""
+
+- id: d-10
+  component: checkpoint
+  force: true
+  input: ""
